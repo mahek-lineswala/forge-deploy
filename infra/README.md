@@ -24,6 +24,33 @@ worker ──▶ /var/run/docker.sock  (builds, runtime containers, Nginx reload
 MongoDB: Atlas.   TLS: Let's Encrypt wildcard via Cloudflare DNS, renewed by the certbot service.
 ```
 
+## Folder structure and how it works
+
+```
+infra/
+├── docker-compose.yml          local development (Mongo/Redis/Nginx, no TLS)
+├── docker-compose.prod.yml     production on a server with a public IP (Nginx + certbot TLS)
+├── docker-compose.tunnel.yml   production behind a Cloudflare Tunnel (laptop / no open ports)
+├── nginx/
+│   ├── nginx.conf              main config; maps host → deployment id and → runtime upstream
+│   ├── templates/{dev,prod,tunnel}/default.conf.template   server blocks per mode
+│   └── snippets/               deployment-site.conf (serves static or proxies runtime), cloudflare-realip.conf
+├── cloudflared/                tunnel config.yml, credentials json, cert.pem (never commit)
+├── certbot/                    cloudflare.ini.example for DNS-01 wildcard certificates
+├── scripts/                    prepare-host.sh, issue-certificate.sh, test-nginx-config.sh (CI)
+└── OPERATIONS.md               day-2 commands and troubleshooting table
+```
+
+**Which compose file:** `docker-compose.yml` for local, `docker-compose.tunnel.yml` for Cloudflare Tunnel, `docker-compose.prod.yml` for a public server. They run the same services: `backend`, `worker`, `redis`, `nginx`, plus `cloudflared` (tunnel) or `certbot` (prod), and the one-shot `dashboard-build` (profile `tools`).
+
+**Data directory** (`FORGEDEPLOY_DATA_DIR`): `temp/`, `logs/`, `deployments/` (published static sites), `runtime-nginx/` (route `*.map` files and `aliases/*.alias`), `dashboard/` (built frontend). Backend, worker and Nginx share these as mounts.
+
+**Nginx routing:** the `Host` header is mapped to a deployment id (24-hex subdomain, or a custom name from `aliases/`). Static deployments are served from `deployments/<id>`; Node.js ones are proxied to their runtime container from `runtime-nginx/*.map`. After changing files under `infra/nginx`, run `docker compose up -d --force-recreate nginx`.
+
+**Tunnel:** cloudflared runs with `--protocol http2 --edge-ip-version 4` because QUIC/UDP is often blocked on home networks (Error 1033). After sleep or a network change: `docker compose restart cloudflared`.
+
+**Rules:** never `docker compose down -v` (it deletes the database volume), never commit `infra/.env` or anything in `cloudflared/`.
+
 ## 1. Prerequisites
 
 - **VPS:** Ubuntu 22.04/24.04, at least 2 vCPU, 4 GB RAM (8 GB recommended for Next.js builds), 40 GB disk.
