@@ -1,0 +1,17 @@
+# Optional port remap for machines where something else already owns port 8080.
+#
+# The dev stack publishes Nginx on 127.0.0.1:8080 by default. If that port is taken
+# (another project's container, adminer, etc.), add this file to move it to 8081 and
+# set DEPLOYMENT_BASE_URL=http://localhost:8081 in deployment-worker/.env to match.
+#
+#   docker compose -f infra/docker-compose.yml \
+#                  -f infra/docker-compose.localdb.yml \
+#                  -f infra/docker-compose.dev-ports.yml up -d
+#
+# Deployments are then served at http://<deploymentId>.localhost:8081
+
+services:
+  nginx:
+    # !override replaces the base file's port list instead of appending to it.
+    ports: !override
+      - "127.0.0.1:8081:80"
