@@ -142,6 +142,31 @@ dialog::backdrop {
   animation: heat-breathe 1.4s ease-in-out infinite;
 }
 
+/* ── Typed build log ────────────────────────────────────────────────── */
+/*
+ * steps(1) makes this a hard on/off blink like a real terminal. The default ease
+ * would fade the caret in and out, which reads as a pulsing glow, not a cursor.
+ */
+@keyframes forge-caret {
+  0%, 50%   { opacity: 1; }
+  50.01%, 100% { opacity: 0; }
+}
+
+/* A line that has finished typing settles from hot to its resting colour. */
+@keyframes forge-line-settle {
+  from { color: var(--h-gold); }
+  to   { color: inherit; }
+}
+
+.forge-line-settle {
+  animation: forge-line-settle 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .forge-line-settle { animation: none; }
+  [style*="forge-caret"] { animation: none !important; }
+}
+
 /* One orchestrated moment: the sign-in panel's bar heats up once, then idles. */
 @keyframes heat-rise {
   from { transform: scaleX(0); }

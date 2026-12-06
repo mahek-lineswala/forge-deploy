@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
+import { AnimatePresence, motion } from "motion/react";
 
+import { pageIn } from "../lib/motion";
 import { logout, useSession } from "../lib/session";
 import { useTheme } from "../lib/theme";
 import { Wordmark } from "./Logo";
@@ -114,7 +116,22 @@ export function AppLayout() {
 
       <main className="min-w-0 lg:pl-64">
         <div className="mx-auto max-w-6xl px-5 py-8 sm:px-8 lg:py-12">
-          <Outlet />
+          {/*
+            Page transitions. The key is the pathname, so moving between routes swaps the
+            subtree and AnimatePresence can animate the old one out.
+
+            mode="wait" holds the incoming page until the outgoing one has gone, which
+            avoids two pages overlapping mid-scroll. It only works because the exit is
+            very short (140ms); any longer and waiting would feel like latency.
+
+            Note the key deliberately excludes search params: switching tabs inside a
+            project should not re-animate the entire page.
+          */}
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div key={pathname} variants={pageIn} initial="hidden" animate="show" exit="exit">
+              <Outlet />
+            </motion.div>
+          </AnimatePresence>
         </div>
       </main>
     </div>
