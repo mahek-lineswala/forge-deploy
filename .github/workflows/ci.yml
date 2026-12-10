@@ -51,6 +51,13 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run build
+      - name: Check the dashboard output
+        run: test -f dist/index.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-dist
+          path: frontend/dist
+          retention-days: 7
 
   infra:
     runs-on: ubuntu-latest
