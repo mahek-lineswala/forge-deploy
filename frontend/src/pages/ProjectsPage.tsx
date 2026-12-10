@@ -1,5 +1,8 @@
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { AnimatePresence, motion } from "motion/react";
+
+import { CountUp, Spotlight } from "../components/motion";
 
 import {
   Badge,
@@ -20,6 +23,7 @@ import {
   StatusBadge,
 } from "../components/ui";
 import { liveUrl } from "../lib/domain";
+import { DURATION, fadeUp, spring, staggerChildren } from "../lib/motion";
 import { timeAgo } from "../lib/format";
 import { useDeployments, useProjects } from "../lib/queries";
 import type { Project } from "../lib/types";
@@ -42,7 +46,15 @@ export function ProjectsPage() {
     <>
       <PageHeader
         title="Projects"
-        description={hasProjects ? `${projects.data!.length} deployed from GitHub` : "Repositories ForgeDeploy builds and serves."}
+        description={
+          hasProjects ? (
+            <span>
+              <CountUp value={projects.data!.length} /> deployed from GitHub
+            </span>
+          ) : (
+            "Repositories ForgeDeploy builds and serves."
+          )
+        }
         actions={
           <>
             {hasProjects && (
@@ -95,11 +107,23 @@ export function ProjectsPage() {
       )}
 
       {visible.length > 0 && (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {visible.map((project) => (
-            <ProjectCard key={project.id} project={project} />
-          ))}
-        </div>
+        <motion.div
+          variants={staggerChildren()}
+          initial="hidden"
+          animate="show"
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
+        >
+          {/*
+            popLayout takes leaving cards out of the layout flow immediately, so the
+            survivors start sliding into the gap straight away instead of waiting for
+            the exit animation to finish. Without it, filtering looks like a stutter.
+          */}
+          <AnimatePresence initial={false} mode="popLayout">
+            {visible.map((project) => (
+              <ProjectCard key={project.id} project={project} />
+            ))}
+          </AnimatePresence>
+        </motion.div>
       )}
     </>
   );
@@ -112,14 +136,28 @@ function ProjectCard({ project }: { project: Project }) {
   const publicUrl = liveUrl(project, live);
 
   return (
+    /*
+      The lift lives on a wrapper rather than the Card so the shadow and border
+      transitions below stay pure CSS -- only the transform is animated by JS, which is
+      the cheap half.
+    */
+    <motion.div
+      layout
+      variants={fadeUp}
+      exit={{ opacity: 0, scale: 0.96, transition: { duration: DURATION.fast } }}
+      whileHover={{ y: -4 }}
+      transition={spring}
+      className="min-w-0"
+    >
     <Link
       to="/projects/$projectId"
       params={{ projectId: project.id }}
       search={{ tab: undefined }}
-      className="group block min-w-0 rounded-xl focus-visible:outline-offset-4"
+      className="group block h-full min-w-0 rounded-xl focus-visible:outline-offset-4"
     >
-      <Card className="flex h-full flex-col gap-5 p-5 transition-[border-color,box-shadow] duration-200 group-hover:border-line-strong group-hover:shadow-[0_18px_44px_-24px_var(--glow)]">
-        <div className="flex items-start gap-3.5">
+      <Card className="relative flex h-full flex-col gap-5 overflow-hidden p-5 transition-[border-color,box-shadow] duration-200 group-hover:border-line-strong group-hover:shadow-[0_18px_44px_-24px_var(--glow)]">
+        <Spotlight />
+        <div className="relative flex items-start gap-3.5">
           <ProjectMark name={project.name} />
           <div className="min-w-0 flex-1">
             <h2 className="truncate text-[17px] leading-snug font-semibold tracking-[-0.01em]">{project.name}</h2>
@@ -163,5 +201,6 @@ function ProjectCard({ project }: { project: Project }) {
         </div>
       </Card>
     </Link>
+    </motion.div>
   );
 }

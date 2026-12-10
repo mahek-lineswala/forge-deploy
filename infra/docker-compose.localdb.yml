@@ -1,0 +1,41 @@
+# Local MongoDB for development, as an alternative to MongoDB Atlas.
+#
+# Prisma's MongoDB connector uses transactions (projects.service.ts,
+# deployments.service.ts, github-webhooks.service.ts), and transactions require a
+# replica set -- so this runs a single-node replica set, not a standalone mongod.
+# The set is initiated by the healthcheck on first start, and advertises itself as
+# "localhost:27017" so the backend and worker (which run on the host in dev) can
+# reach it.
+#
+# Start it alongside the dev stack:
+#   docker compose -f infra/docker-compose.yml -f infra/docker-compose.localdb.yml up -d
+#
+# Then in backend/.env and deployment-worker/.env:
+#   DATABASE_URL="mongodb://localhost:27017/forgedeploy?replicaSet=rs0"
+#
+# To use Atlas instead, skip this file and point DATABASE_URL at your cluster.
+
+services:
+  mongo:
+    image: mongo:7
+    container_name: forgedeploy-mongo
+    restart: unless-stopped
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test:
+        - CMD
+        - mongosh
+        - --quiet
+        - --eval
+        - "try { rs.status().ok } catch (e) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'localhost:27017' }] }).ok }"
+      interval: 5s
+      timeout: 10s
+      start_period: 20s
+      retries: 20
+
+volumes:
+  mongo-data:

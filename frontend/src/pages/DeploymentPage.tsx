@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { motion } from "motion/react";
 
 import {
   BoltIcon,
@@ -22,7 +23,9 @@ import {
   XIcon,
   cx,
 } from "../components/ui";
+import { ForgeStrip } from "../components/three";
 import { useNow } from "../lib/hooks";
+import { fadeUp, staggerChildren } from "../lib/motion";
 import { formatDuration, formatTime, shortSha, timeAgo } from "../lib/format";
 import { failedStep, stepDurations, stripAnsi } from "../lib/pipeline";
 import {
@@ -112,12 +115,22 @@ function DeploymentView({ deployment }: { deployment: Deployment }) {
         }
       />
 
-      <div className="space-y-6">
+      <motion.div variants={staggerChildren(0.07)} initial="hidden" animate="show" className="space-y-6">
         <ErrorBox error={cancel.error ?? redeploy.error ?? remove.error} />
 
-        <Card className="p-6">
-          <PipelineBar status={deployment.status} failedAt={failedAt} durations={durations} />
-        </Card>
+        <motion.div variants={fadeUp}>
+          <Card className="overflow-hidden">
+            {/*
+              The forge: the same state as the bar below it, but as something you can
+              read at a glance from across the room -- still moving while the build
+              runs, stopped dead at the broken stage when it fails.
+            */}
+            <ForgeStrip status={deployment.status} failedAt={failedAt} className="h-36 w-full sm:h-40" />
+            <div className="px-6 pt-1 pb-6">
+              <PipelineBar status={deployment.status} failedAt={failedAt} durations={durations} />
+            </div>
+          </Card>
+        </motion.div>
 
         {deployment.status === "FAILED" && deployment.errorMessage && (
           <Card className="border-bad/40 p-5">
@@ -130,6 +143,7 @@ function DeploymentView({ deployment }: { deployment: Deployment }) {
           </Card>
         )}
 
+        <motion.div variants={fadeUp}>
         <Card className="grid grid-cols-1 gap-x-8 gap-y-5 p-6 text-sm sm:grid-cols-2 lg:grid-cols-4">
           <Meta label="Domain" wide>
             {deployment.deploymentUrl ? (
@@ -153,9 +167,12 @@ function DeploymentView({ deployment }: { deployment: Deployment }) {
           <Meta label="Attempts">{deployment.attempts ?? "—"}</Meta>
           <Meta label="Output">{deployment.outputDir ?? "—"}</Meta>
         </Card>
+        </motion.div>
 
-        <LogViewer logs={logs} finished={finished} error={logsError} deployment={deployment} now={now} />
-      </div>
+        <motion.div variants={fadeUp}>
+          <LogViewer logs={logs} finished={finished} error={logsError} deployment={deployment} now={now} />
+        </motion.div>
+      </motion.div>
 
       <ConfirmDialog
         open={confirmCancel}

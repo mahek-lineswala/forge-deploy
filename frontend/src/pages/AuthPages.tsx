@@ -1,8 +1,12 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, useRouter } from "@tanstack/react-router";
+import { motion } from "motion/react";
 
 import { Wordmark } from "../components/Logo";
-import { Button, ErrorBox, Field, Input, PipelineBar } from "../components/ui";
+import { Caret, SplitText, useTypedLines } from "../components/motion";
+import { GlobeCanvas } from "../components/three";
+import { Button, ErrorBox, Field, Input } from "../components/ui";
+import { fadeUp } from "../lib/motion";
 import { login, register } from "../lib/session";
 import { useTheme } from "../lib/theme";
 
@@ -19,33 +23,111 @@ const SAMPLE_LOG: { stage: string; color: string; text: string }[] = [
   { stage: "ready", color: "var(--h-cool)", text: "https://6a1f9c0e…yourdomain.dev" },
 ];
 
+/*
+ * The build log types itself out and loops. It is the one place on the page where the
+ * product's actual behaviour -- a build streaming to you line by line -- can be shown
+ * rather than described, so it is worth more than any amount of copy.
+ */
+function TypedBuildLog() {
+  const typed = useTypedLines(
+    SAMPLE_LOG.map((line) => line.text),
+    { charMs: 16, linePauseMs: 300, loopPauseMs: 3200 },
+  );
+
+  return (
+    <div
+      className="rounded-xl border border-white/10 bg-black/55 p-4 font-mono text-[12.5px] leading-6 backdrop-blur-[2px]"
+      aria-hidden="true"
+    >
+      {SAMPLE_LOG.map((line, index) => {
+        const done = index < typed.line || typed.settled;
+        const active = index === typed.line && !typed.settled;
+
+        // Lines that have not started yet keep their row height, so the panel never
+        // changes size and nothing below it jumps as the log fills in.
+        if (!done && !active) {
+          return <div key={index} className="h-6" />;
+        }
+
+        return (
+          <div key={index} className="grid grid-cols-[3.5rem_1fr] gap-3 text-muted">
+            <motion.span
+              initial={{ opacity: 0, x: -4 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.18 }}
+              style={{ color: line.color }}
+            >
+              {line.stage}
+            </motion.span>
+            <span className={done ? "truncate forge-line-settle" : "truncate"}>
+              {done ? line.text : line.text.slice(0, typed.chars)}
+              {active && <Caret />}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function BrandPanel() {
   return (
     <div
       data-theme="dark"
-      className="relative hidden flex-col justify-between overflow-hidden border-l border-line bg-sunken p-12 text-fg lg:flex"
+      className="relative hidden overflow-hidden border-l border-line bg-sunken text-fg lg:block"
     >
+      {/* The planet fills the panel and is draggable anywhere it is not covered. */}
+      <GlobeCanvas className="absolute inset-0" />
+
+      {/*
+        Scrims. The copy has to stay readable wherever the globe happens to have rotated
+        to, and a plain drop shadow over a moving starfield looks grubby; fading the
+        panel's own background back in at the top and bottom does not.
+      */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -right-24 -bottom-32 size-[34rem] rounded-full blur-3xl"
-        style={{ background: "radial-gradient(closest-side, var(--glow), transparent)" }}
+        className="pointer-events-none absolute inset-x-0 top-0 h-64 bg-gradient-to-b from-sunken via-sunken/75 to-transparent"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-80 bg-gradient-to-t from-sunken via-sunken/85 to-transparent"
       />
 
-      <h2 className="relative max-w-md text-[40px] leading-[1.08] font-semibold tracking-[-0.03em]">
-        Import a repository. Get a live URL.
-      </h2>
-
-      <div className="relative space-y-8">
-        <PipelineBar status="READY" durations={{}} animateIn />
-
-        <div className="rounded-xl border border-white/10 bg-black/40 p-4 font-mono text-[12.5px] leading-6" aria-hidden="true">
-          {SAMPLE_LOG.map((line, index) => (
-            <div key={index} className="grid grid-cols-[3.5rem_1fr] gap-3 text-muted">
-              <span style={{ color: line.color }}>{line.stage}</span>
-              <span className="truncate">{line.text}</span>
-            </div>
-          ))}
+      {/*
+        pointer-events-none on the whole copy layer, re-enabled only where something is
+        genuinely interactive. Without it this full-height flex container would swallow
+        every drag before the canvas ever saw it.
+      */}
+      <div className="pointer-events-none relative flex h-full flex-col justify-between p-12">
+        <div className="max-w-md">
+          <h2 className="text-[40px] leading-[1.08] font-semibold tracking-[-0.03em]">
+            <SplitText delay={0.15}>Import a repository. Get a live URL.</SplitText>
+          </h2>
+          <motion.p
+            variants={fadeUp}
+            initial="hidden"
+            animate="show"
+            transition={{ delay: 0.75 }}
+            className="mt-4 text-[15px] leading-relaxed text-muted"
+          >
+            Push to main. ForgeDeploy builds it, serves it, and puts it on the edge.
+          </motion.p>
         </div>
+
+        <motion.div
+          variants={fadeUp}
+          initial="hidden"
+          animate="show"
+          transition={{ delay: 0.95 }}
+          className="space-y-3"
+        >
+          <div className="flex w-fit items-center gap-2 rounded-full bg-black/45 px-3 py-1 font-mono text-[11px] tracking-[0.18em] text-muted uppercase backdrop-blur-[2px]">
+            <span className="size-1.5 animate-pulse rounded-full bg-cool" />
+            Deploying worldwide
+          </div>
+
+          <TypedBuildLog />
+        </motion.div>
       </div>
     </div>
   );
